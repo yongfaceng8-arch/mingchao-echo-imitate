@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>副词条预测应用</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#8b5cf6',
+                        accent: '#ec4899',
+                        dark: '#1e293b',
+                        light: '#f8fafc'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'spin-slow': 'spin 3s linear infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .glass {
+                background: rgba(255, 255, 255, 0.25);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+            }
+            .glass-dark {
+                background: rgba(30, 41, 59, 0.75);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+            .gradient-text {
+                background-clip: text;
+                -webkit-background-clip: text;
+                color: transparent;
+                background-image: linear-gradient(to right, #6366f1, #ec4899);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+            .card-hover:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.4);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-indigo-950 to-purple-900 min-h-screen text-light">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold mb-4 gradient-text">副词条预测应用</h1>
+            <p class="text-xl text-indigo-200 max-w-2xl mx-auto">模拟抽取副词条，预测双暴概率，助你打造完美声骸</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 副词条抽取区域 -->
+            <div class="lg:col-span-2 space-y-8">
+                <!-- 当前抽取区域 -->
+                <div class="glass-dark rounded-2xl p-6 shadow-xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fa fa-gift text-accent mr-3"></i>
+                        当前抽取
+                    </h2>
+                    
+                    <div id="currentDraws" class="space-y-4 mb-6">
+                        <!-- 副词条将在这里动态生成 -->
+                        <div class="flex justify-center items-center h-16 bg-indigo-900/30 rounded-lg border border-dashed border-indigo-500/50">
+                            <p class="text-indigo-300">点击下方按钮开始抽取副词条</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-center space-x-4">
+                        <button id="drawButton" class="bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90 text-white font-bold py-3 px-8 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center">
+                            <i class="fa fa-magic mr-2"></i>
+                            抽取副词条
+                        </button>
+                        <button id="skipButton" class="bg-gradient-to-r from-gray-600 to-gray-700 hover:from-gray-600/90 hover:to-gray-700/90 text-white font-bold py-3 px-8 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center opacity-50 cursor-not-allowed" disabled>
+                            <i class="fa fa-forward mr-2"></i>
+                            跳过抽取
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 历史记录区域 -->
+                <div class="glass-dark rounded-2xl p-6 shadow-xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fa fa-history text-secondary mr-3"></i>
+                        抽取历史
+                    </h2>
+                    
+                    <div id="historyRecords" class="space-y-4 max-h-96 overflow-y-auto pr-2">
+                        <!-- 历史记录将在这里动态生成 -->
+                        <div class="flex justify-center items-center h-16 bg-indigo-900/30 rounded-lg">
+                            <p class="text-indigo-300">暂无抽取记录</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 双暴预测区域 -->
+            <div class="space-y-8">
+                <!-- 双暴预测卡片 -->
+                <div class="glass-dark rounded-2xl p-6 shadow-xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fa fa-line-chart text-secondary mr-3"></i>
+                        双暴预测
+                    </h2>
+                    
+                    <div class="space-y-6">
+                        <!-- 双暴概率图表 -->
+                        <div class="bg-indigo-900/30 rounded-xl p-4">
+                            <h3 class="text-lg font-semibold mb-4 text-center text-indigo-200">双暴达成概率</h3>
+                            <div class="h-64">
+                                <canvas id="probabilityChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- 当前状态 -->
+                        <div class="bg-indigo-900/30 rounded-xl p-4">
+                            <h3 class="text-lg font-semibold mb-3 text-center text-indigo-200">当前状态</h3>
+                            
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-300">已抽取副词条:</span>
+                                    <span id="drawnCount" class="font-bold">0/5</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-300">已获得暴击:</span>
+                                    <span id="critCount" class="font-bold">0</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-300">已获得暴伤:</span>
+                                    <span id="dmgCount" class="font-bold">0</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-300">剩余孔位:</span>
+                                    <span id="remainingSlots" class="font-bold">5</span>
+                                </div>
+                                
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-300">距离上一个双暴:</span>
+                                    <span id="doubleCritCounter" class="font-bold">0</span>
+                                </div>
+                                
+                                <div class="pt-2 border-t border-indigo-500/30">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-indigo-200 font-medium">双暴达成概率:</span>
+                                        <span id="doubleCritProb" class="font-bold text-xl text-accent">12.86%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 副词条信息卡片 -->
+                <div class="glass-dark rounded-2xl p-6 shadow-xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fa fa-info-circle text-primary mr-3"></i>
+                        副词条信息
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-indigo-900/30 rounded-xl p-4">
+                            <h3 class="text-lg font-semibold mb-3 text-center text-indigo-200">数值档位</h3>
+                            
+                            <div class="space-y-2 max-h-64 overflow-y-auto pr-2">
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">暴击 (最高):</span>
+                                    <span class="font-semibold text-white">10.5%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">暴伤 (最高):</span>
+                                    <span class="font-semibold text-white">21.0%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">攻击 (最高):</span>
+                                    <span class="font-semibold text-white">11.6%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">生命 (最高):</span>
+                                    <span class="font-semibold text-white">11.6%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">防御 (最高):</span>
+                                    <span class="font-semibold text-white">14.7%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">共鸣效率 (最高):</span>
+                                    <span class="font-semibold text-white">12.4%</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">固定攻击 (最高):</span>
+                                    <span class="font-semibold text-white">60</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">固定防御 (最高):</span>
+                                    <span class="font-semibold text-white">70</span>
+                                </div>
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-indigo-300">固定生命 (最高):</span>
+                                    <span class="font-semibold text-white">580</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-16 py-8 text-center text-indigo-400">
+        <p>副词条预测应用 &copy; 2025 | 仅供娱乐，非官方应用</p>
+    </footer>
+
+    <script>
+        // 副词条数据配置
+        const substatConfig = {
+            // 副词条类型
+            types: [
+                { id: 'crit', name: '暴击', unit: '%' },
+                { id: 'dmg', name: '暴击伤害', unit: '%' },
+                { id: 'atk', name: '攻击', unit: '%' },
+                { id: 'def', name: '防御', unit: '%' },
+                { id: 'hp', name: '生命', unit: '%' },
+                { id: 'flat_atk', name: '固定攻击', unit: '' },
+                { id: 'flat_def', name: '固定防御', unit: '' },
+                { id: 'flat_hp', name: '固定生命', unit: '' },
+                { id: 'energy', name: '共鸣效率', unit: '%' },
+                { id: 'normal', name: '普攻', unit: '%' },
+                { id: 'charged', name: '重击', unit: '%' },
+                { id: 'skill', name: '共鸣技能', unit: '%' },
+                { id: 'burst', name: '共鸣解放', unit: '%' }
+            ],
+            
+            // 档位数据
+            tiers: {
+                // 暴击档位
+                crit: [
+                    { value: 6.3, rate: 23.6 },
+                    { value: 6.9, rate: 23.6 },
+                    { value: 7.5, rate: 23.6 },
+                    { value: 8.1, rate: 8.0 },
+                    { value: 8.7, rate: 8.0 },
+                    { value: 9.3, rate: 8.0 },
+                    { value: 9.9, rate: 2.6 },
+                    { value: 10.5, rate: 2.6 }
+                ],
+                // 暴伤档位
+                dmg: [
+                    { value: 12.6, rate: 23.6 },
+                    { value: 13.8, rate: 23.6 },
+                    { value: 15.0, rate: 23.6 },
+                    { value: 16.2, rate: 8.0 },
+                    { value: 17.4, rate: 8.0 },
+                    { value: 18.6, rate: 8.0 },
+                    { value: 19.8, rate: 2.6 },
+                    { value: 21.0, rate: 2.6 }
+                ],
+                // 百分比属性档位 (攻击/生命/普攻/重击/共鸣技能/共鸣解放)
+                percent: [
+                    { value: 6.4, rate: 6.5 },
+                    { value: 7.1, rate: 7.5 },
+                    { value: 7.9, rate: 20.0 },
+                    { value: 8.6, rate: 25.0 },
+                    { value: 9.4, rate: 17.0 },
+                    { value: 10.1, rate: 15.0 },
+                    { value: 10.9, rate: 6.0 },
+                    { value: 11.6, rate: 3.0 }
+                ],
+                // 防御百分比档位
+                def: [
+                    { value: 8.1, rate: 6.5 },
+                    { value: 9.0, rate: 7.5 },
+                    { value: 10.0, rate: 20.0 },
+                    { value: 10.9, rate: 25.0 },
+                    { value: 11.8, rate: 17.0 },
+                    { value: 12.8, rate: 15.0 },
+                    { value: 13.8, rate: 6.0 },
+                    { value: 14.7, rate: 3.0 }
+                ],
+                // 共鸣效率档位
+                energy: [
+                    { value: 6.8, rate: 6.5 },
+                    { value: 7.6, rate: 7.5 },
+                    { value: 8.4, rate: 20.0 },
+                    { value: 9.2, rate: 25.0 },
+                    { value: 10.0, rate: 17.0 },
+                    { value: 10.8, rate: 15.0 },
+                    { value: 11.6, rate: 6.0 },
+                    { value: 12.4, rate: 3.0 }
+                ],
+                // 固定攻击档位
+                flat_atk: [
+                    { value: 30, rate: 7 },
+                    { value: 40, rate: 52 },
+                    { value: 50, rate: 38 },
+                    { value: 60, rate: 3 }
+                ],
+                // 固定防御档位
+                flat_def: [
+                    { value: 40, rate: 14 },
+                    { value: 50, rate: 45 },
+                    { value: 60, rate: 38 },
+                    { value: 70, rate: 3 }
+                ],
+                // 固定生命档位
+                flat_hp: [
+                    { value: 320, rate: 6.5 },
+                    { value: 360, rate: 7.5 },
+                    { value: 390, rate: 20.0 },
+                    { value: 430, rate: 25.0 },
+                    { value: 470, rate: 17.0 },
+                    { value: 510, rate: 15.0 },
+                    { value: 540, rate: 6.0 },
+                    { value: 580, rate: 3.0 }
+                ]
+            },
+            
+            // 双暴概率配置
+            doubleCritProbability: {
+                // 初始概率
+                initial: 12.86,
+                // 无暴情况下的递减概率
+                noCrit: [9.09, 5.45, 2.22, 0],
+                // 单暴情况下补双暴的概率
+                singleCrit: [33.33, 27.27, 20, 11.11],
+                // 双暴锁死
+                locked: 100
+            }
+        };
+
+        // 应用状态
+        const appState = {
+            currentDraws: [],      // 当前抽取的副词条
+            historyRecords: [],    // 历史记录
+            availableTypes: [],    // 当前可用的副词条类型
+            hasCrit: false,        // 是否已有暴击
+            hasDmg: false,         // 是否已有暴伤
+            doubleCritLocked: false, // 双暴是否锁死
+            doubleCritCounter: 0,  // 距离上一个双暴的计数
+            lastDoubleCritIndex: -1, // 上一个双暴记录的索引
+            
+            // 初始化可用副词条类型
+            initAvailableTypes() {
+                this.availableTypes = [...substatConfig.types];
+            },
+            
+            // 重置当前抽取
+            resetDraws() {
+                this.currentDraws = [];
+                this.hasCrit = false;
+                this.hasDmg = false;
+                this.doubleCritLocked = false;
+                this.initAvailableTypes();
+            },
+            
+            // 添加到历史记录
+            addToHistory() {
+                // 即使不足5个也添加到历史记录
+                const record = {
+                    id: Date.now(),
+                    timestamp: new Date().toLocaleString(),
+                    substats: [...this.currentDraws],
+                    hasCrit: this.hasCrit,
+                    hasDmg: this.hasDmg,
+                    hasDoubleCrit: this.hasCrit && this.hasDmg
+                };
+                
+                this.historyRecords.unshift(record);
+                
+                // 更新双暴计数
+                if (record.hasDoubleCrit) {
+                    this.doubleCritCounter = 0;
+                    this.lastDoubleCritIndex = 0;
+                } else {
+                    this.doubleCritCounter++;
+                }
+                
+                // 限制历史记录数量
+                if (this.historyRecords.length > 10) {
+                    this.historyRecords.pop();
+                }
+            },
+            
+            // 更新双暴计数
+            updateDoubleCritCounter() {
+                // 如果历史记录中有双暴，重新计算计数
+                const doubleCritIndex = this.historyRecords.findIndex(record => record.hasDoubleCrit);
+                if (doubleCritIndex !== -1) {
+                    this.doubleCritCounter = doubleCritIndex;
+                    this.lastDoubleCritIndex = doubleCritIndex;
+                } else if (this.historyRecords.length > 0) {
+                    // 如果没有双暴记录，计数为历史记录总数
+                    this.doubleCritCounter = this.historyRecords.length;
+                } else {
+                    // 如果没有历史记录，计数为0
+                    this.doubleCritCounter = 0;
+                }
+            }
+        };
+
+        // DOM 元素
+        const elements = {
+            drawButton: document.getElementById('drawButton'),
+            skipButton: document.getElementById('skipButton'),
+            currentDraws: document.getElementById('currentDraws'),
+            historyRecords: document.getElementById('historyRecords'),
+            drawnCount: document.getElementById('drawnCount'),
+            critCount: document.getElementById('critCount'),
+            dmgCount: document.getElementById('dmgCount'),
+            remainingSlots: document.getElementById('remainingSlots'),
+            doubleCritCounter: document.getElementById('doubleCritCounter'),
+            doubleCritProb: document.getElementById('doubleCritProb')
+        };
+
+        // 概率图表
+        let probabilityChart;
+
+        // 初始化图表
+        function initChart() {
+            const ctx = document.getElementById('probabilityChart').getContext('2d');
+            
+            probabilityChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['初始', '孔位1', '孔位2', '孔位3', '孔位4', '孔位5'],
+                    datasets: [{
+                        label: '双暴达成概率',
+                        data: [12.86, 12.86, 12.86, 12.86, 12.86, 12.86],
+                        borderColor: '#ec4899',
+                        backgroundColor: 'rgba(236, 72, 153, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#ec4899',
+                        pointBorderColor: '#fff',
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(30, 41, 59, 0.8)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#f8fafc',
+                            borderColor: 'rgba(99, 102, 241, 0.5)',
+                            borderWidth: 1,
+                            displayColors: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return `双暴概率: ${context.parsed.y.toFixed(2)}%`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8'
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            },
+                            min: 0,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新图表数据
+        function updateChart(probabilities) {
+            probabilityChart.data.datasets[0].data = [
+                12.86, // 初始概率
+                ...probabilities,
+                probabilities[probabilities.length - 1] // 最后一个孔位的概率
+            ];
+            probabilityChart.update();
+        }
+
+        // 根据权重随机选择
+        function weightedRandom(items) {
+            const totalWeight = items.reduce((sum, item) => sum + item.rate, 0);
+            let random = Math.random() * totalWeight;
+            
+            for (const item of items) {
+                random -= item.rate;
+                if (random <= 0) {
+                    return item;
+                }
+            }
+            
+            return items[items.length - 1]; // 兜底
+        }
+
+        // 生成副词条
+        function generateSubstat() {
+            // 随机选择副词条类型
+            const randomIndex = Math.floor(Math.random() * appState.availableTypes.length);
+            const selectedType = appState.availableTypes[randomIndex];
+            
+            // 从可用类型中移除已选择的类型
+            appState.availableTypes.splice(randomIndex, 1);
+            
+            // 根据类型选择对应的档位数据
+            let tiers;
+            switch (selectedType.id) {
+                case 'crit':
+                    tiers = substatConfig.tiers.crit;
+                    appState.hasCrit = true;
+                    break;
+                case 'dmg':
+                    tiers = substatConfig.tiers.dmg;
+                    appState.hasDmg = true;
+                    break;
+                case 'def':
+                    tiers = substatConfig.tiers.def;
+                    break;
+                case 'energy':
+                    tiers = substatConfig.tiers.energy;
+                    break;
+                case 'flat_atk':
+                    tiers = substatConfig.tiers.flat_atk;
+                    break;
+                case 'flat_def':
+                    tiers = substatConfig.tiers.flat_def;
+                    break;
+                case 'flat_hp':
+                    tiers = substatConfig.tiers.flat_hp;
+                    break;
+                default: // atk, hp, normal, charged, skill, burst
+                    tiers = substatConfig.tiers.percent;
+                    break;
+            }
+            
+            // 根据权重随机选择档位
+            const selectedTier = weightedRandom(tiers);
+            
+            // 生成副词条对象
+            const substat = {
+                id: selectedType.id,
+                name: selectedType.name,
+                value: selectedTier.value,
+                unit: selectedType.unit,
+                tier: tiers.indexOf(selectedTier) + 1,
+                maxTier: tiers.length
+            };
+            
+            return substat;
+        }
+
+        // 计算双暴概率
+        function calculateDoubleCritProbability() {
+            // 如果已经有双暴，概率为100%
+            if (appState.hasCrit && appState.hasDmg) {
+                appState.doubleCritLocked = true;
+                return 100;
+            }
+            
+            // 如果双暴已锁死，概率为100%
+            if (appState.doubleCritLocked) {
+                return 100;
+            }
+            
+            // 计算剩余孔位
+            const remainingSlots = 5 - appState.currentDraws.length;
+            
+            // 如果没有剩余孔位，概率为0
+            if (remainingSlots <= 0) {
+                return 0;
+            }
+            
+            // 如果已经有暴击或暴伤
+            if (appState.hasCrit || appState.hasDmg) {
+                const neededType = appState.hasCrit ? 'dmg' : 'crit';
+                const availableTypesCount = appState.availableTypes.filter(type => type.id === neededType).length;
+                
+                if (availableTypesCount === 0) {
+                    return 0;
+                }
+                
+                // 计算剩余孔位中出现所需类型的概率
+                let probability = 0;
+                for (let i = 0; i < remainingSlots; i++) {
+                    // 第i+1个孔位出现所需类型的概率
+                    const slotProb = availableTypesCount / (appState.availableTypes.length - i);
+                    // 前i个孔位都不出现，第i+1个孔位出现的概率
+                    let notAppearProb = 1;
+                    for (let j = 0; j < i; j++) {
+                        notAppearProb *= (appState.availableTypes.length - j - availableTypesCount) / (appState.availableTypes.length - j);
+                    }
+                    probability += notAppearProb * slotProb;
+                }
+                
+                return probability * 100;
+            }
+            
+            // 初始情况，还没有任何副词条
+            // 这里使用简化的概率计算，实际情况更复杂
+            if (remainingSlots === 5) {
+                return substatConfig.doubleCritProbability.initial;
+            }
+            
+            // 根据已抽取的孔位数量，使用配置的概率
+            const noCritIndex = 5 - remainingSlots - 1;
+            if (noCritIndex >= 0 && noCritIndex < substatConfig.doubleCritProbability.noCrit.length) {
+                return substatConfig.doubleCritProbability.noCrit[noCritIndex];
+            }
+            
+            return 0;
+        }
+
+        // 更新双暴概率图表
+        function updateDoubleCritProbabilityChart() {
+            const probabilities = [];
+            const currentLength = appState.currentDraws.length;
+            
+            // 计算当前及后续孔位的概率
+            for (let i = currentLength; i < 5; i++) {
+                // 模拟当前状态
+                const tempHasCrit = appState.hasCrit;
+                const tempHasDmg = appState.hasDmg;
+                const tempDoubleCritLocked = appState.doubleCritLocked;
+                
+                // 计算概率
+                let prob;
+                if (tempHasCrit && tempHasDmg || tempDoubleCritLocked) {
+                    prob = 100;
+                } else if (i === 0) {
+                    prob = substatConfig.doubleCritProbability.initial;
+                } else if (tempHasCrit || tempHasDmg) {
+                    const index = Math.min(i - 1, substatConfig.doubleCritProbability.singleCrit.length - 1);
+                    prob = substatConfig.doubleCritProbability.singleCrit[index];
+                } else {
+                    const index = Math.min(i - 1, substatConfig.doubleCritProbability.noCrit.length - 1);
+                    prob = substatConfig.doubleCritProbability.noCrit[index];
+                }
+                
+                probabilities.push(prob);
+            }
+            
+            updateChart(probabilities);
+        }
+
+        // 获取副词条颜色
+        function getSubstatColor(substatId) {
+            switch (substatId) {
+                case 'crit':
+                    return 'from-red-500 to-orange-500';
+                case 'dmg':
+                    return 'from-pink-500 to-rose-500';
+                case 'atk':
+                    return 'from-green-500 to-emerald-500';
+                case 'def':
+                    return 'from-blue-500 to-cyan-500';
+                case 'hp':
+                    return 'from-purple-500 to-violet-500';
+                case 'flat_atk':
+                    return 'from-lime-500 to-green-500';
+                case 'flat_def':
+                    return 'from-sky-500 to-blue-500';
+                case 'flat_hp':
+                    return 'from-indigo-500 to-purple-500';
+                case 'energy':
+                    return 'from-amber-500 to-yellow-500';
+                case 'normal':
+                case 'charged':
+                case 'skill':
+                case 'burst':
+                    return 'from-teal-500 to-cyan-500';
+                default:
+                    return 'from-gray-500 to-slate-500';
+            }
+        }
+
+        // 渲染副词条
+        function renderSubstat(substat, index) {
+            // 处理已跳过的副词条
+            if (substat.id === 'skipped') {
+                return `
+                    <div class="bg-gray-900/50 rounded-lg p-4 border border-gray-700/50">
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center">
+                                <span class="text-sm text-gray-400 mr-2">孔位 ${index + 1}</span>
+                                <span class="font-bold text-gray-400">${substat.name}</span>
+                            </div>
+                            <span class="text-lg font-bold text-gray-500">
+                                ${substat.value}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            const colorClass = getSubstatColor(substat.id);
+            const tierPercentage = Math.round((substat.tier / substat.maxTier) * 100);
+            
+            return `
+                <div class="bg-indigo-900/30 rounded-lg p-4 border border-indigo-500/30">
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center">
+                            <span class="text-sm text-indigo-300 mr-2">孔位 ${index + 1}</span>
+                            <span class="font-bold text-white">${substat.name}</span>
+                        </div>
+                        <span class="text-lg font-bold bg-gradient-to-r ${colorClass} bg-clip-text text-transparent">
+                            ${substat.value}${substat.unit}
+                        </span>
+                    </div>
+                    <div class="w-full bg-gray-700/50 rounded-full h-1.5">
+                        <div class="bg-gradient-to-r ${colorClass} h-1.5 rounded-full" style="width: ${tierPercentage}%"></div>
+                    </div>
+                    <div class="flex justify-between mt-1">
+                        <span class="text-xs text-gray-400">档位 ${substat.tier}/${substat.maxTier}</span>
+                        <span class="text-xs text-gray-400">${tierPercentage}%</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 渲染当前抽取
+        function renderCurrentDraws() {
+            if (appState.currentDraws.length === 0) {
+                elements.currentDraws.innerHTML = `
+                    <div class="flex justify-center items-center h-16 bg-indigo-900/30 rounded-lg border border-dashed border-indigo-500/50">
+                        <p class="text-indigo-300">点击下方按钮开始抽取副词条</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                if (i < appState.currentDraws.length) {
+                    html += renderSubstat(appState.currentDraws[i], i);
+                } else {
+                    html += `
+                        <div class="flex justify-center items-center h-16 bg-indigo-900/30 rounded-lg border border-dashed border-indigo-500/50">
+                            <p class="text-indigo-300">待抽取</p>
+                        </div>
+                    `;
+                }
+            }
+            
+            elements.currentDraws.innerHTML = html;
+        }
+
+        // 渲染历史记录
+        function renderHistoryRecords() {
+            if (appState.historyRecords.length === 0) {
+                elements.historyRecords.innerHTML = `
+                    <div class="flex justify-center items-center h-16 bg-indigo-900/30 rounded-lg">
+                        <p class="text-indigo-300">暂无抽取记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            for (const record of appState.historyRecords) {
+                const doubleCritClass = record.hasDoubleCrit ? 'bg-gradient-to-r from-red-500/20 to-pink-500/20 border-red-500/30' : 'bg-indigo-900/30 border-indigo-500/30';
+                const doubleCritText = record.hasDoubleCrit ? 'text-gradient-to-r from-red-400 to-pink-400' : 'text-indigo-300';
+                
+                html += `
+                    <div class="${doubleCritClass} rounded-lg p-4 border">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="text-sm text-indigo-300">${record.timestamp}</span>
+                            <span class="text-sm font-medium ${doubleCritText}">
+                                ${record.hasDoubleCrit ? '已达成双暴' : '未达成双暴'}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-5 gap-2">
+                `;
+                
+                for (const substat of record.substats) {
+                    const colorClass = getSubstatColor(substat.id);
+                    
+                    html += `
+                        <div class="text-center">
+                            <div class="text-xs text-indigo-400 mb-1">${substat.name}</div>
+                            <div class="text-sm font-bold bg-gradient-to-r ${colorClass} bg-clip-text text-transparent">
+                                ${substat.value}${substat.unit}
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+            }
+            
+            elements.historyRecords.innerHTML = html;
+        }
+
+        // 更新状态显示
+        function updateStatusDisplay() {
+            elements.drawnCount.textContent = `${appState.currentDraws.length}/5`;
+            elements.critCount.textContent = appState.hasCrit ? '1' : '0';
+            elements.dmgCount.textContent = appState.hasDmg ? '1' : '0';
+            elements.remainingSlots.textContent = 5 - appState.currentDraws.length;
+            
+            // 更新双暴计数显示
+            elements.doubleCritCounter.textContent = appState.doubleCritCounter > 0 ? 
+                `${appState.doubleCritCounter} 次` : '当前';
+            
+            const probability = calculateDoubleCritProbability();
+            elements.doubleCritProb.textContent = `${probability.toFixed(2)}%`;
+            
+            // 更新图表
+            updateDoubleCritProbabilityChart();
+            
+            // 更新跳过按钮状态
+            if (appState.currentDraws.length > 0 && appState.currentDraws.length < 5) {
+                elements.skipButton.disabled = false;
+                elements.skipButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                elements.skipButton.classList.add('hover:opacity-100');
+            } else {
+                elements.skipButton.disabled = true;
+                elements.skipButton.classList.add('opacity-50', 'cursor-not-allowed');
+                elements.skipButton.classList.remove('hover:opacity-100');
+            }
+        }
+
+        // 抽取副词条
+        function drawSubstat() {
+            // 如果已经抽取了5个副词条，重置并开始新的一轮
+            if (appState.currentDraws.length >= 5) {
+                appState.addToHistory();
+                appState.resetDraws();
+                renderCurrentDraws();
+                renderHistoryRecords();
+                updateStatusDisplay();
+                return;
+            }
+            
+            // 生成新的副词条
+            const substat = generateSubstat();
+            appState.currentDraws.push(substat);
+            
+            // 检查是否需要锁死双暴
+            if (appState.currentDraws.length >= 2 && appState.hasCrit && appState.hasDmg) {
+                appState.doubleCritLocked = true;
+            }
+            
+            // 更新显示
+            renderCurrentDraws();
+            updateStatusDisplay();
+        }
+        
+        // 跳过剩余抽取
+        function skipRemainingDraws() {
+            // 只有在有抽取记录但未满5个时才能跳过
+            if (appState.currentDraws.length > 0 && appState.currentDraws.length < 5) {
+                // 填充剩余的孔位为"已跳过"
+                const remainingSlots = 5 - appState.currentDraws.length;
+                for (let i = 0; i < remainingSlots; i++) {
+                    appState.currentDraws.push({
+                        id: 'skipped',
+                        name: '已跳过',
+                        value: '-',
+                        unit: '',
+                        tier: 0,
+                        maxTier: 0
+                    });
+                }
+                
+                // 添加到历史记录并重置
+                appState.addToHistory();
+                appState.resetDraws();
+                renderCurrentDraws();
+                renderHistoryRecords();
+                updateStatusDisplay();
+            }
+        }
+
+        // 初始化应用
+        function initApp() {
+            // 初始化可用副词条类型
+            appState.initAvailableTypes();
+            
+            // 初始化图表
+            initChart();
+            
+            // 渲染初始状态
+            renderCurrentDraws();
+            renderHistoryRecords();
+            
+            // 更新双暴计数
+            appState.updateDoubleCritCounter();
+            
+            updateStatusDisplay();
+            
+            // 绑定事件
+            elements.drawButton.addEventListener('click', drawSubstat);
+            elements.skipButton.addEventListener('click', skipRemainingDraws);
+        }
+
+        // 启动应用
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
